@@ -1,14 +1,24 @@
 const jwt = require("jsonwebtoken");
+const { jwtSecret } = require("../config/env");
+const User = require("../models/User");
+const HttpError = require("../utils/HttpError");
+const asyncHandler = require("../utils/asyncHandler");
 
-module.exports = function (req, res, next) {
-  const token = req.header("Authorization")?.split(" ")[1];
-  if (!token) return res.status(401).send("Access Denied");
+module.exports = asyncHandler(async (req, res, next) => {
+  const header = req.get("Authorization") || "";
+  const [scheme, token] = header.split(" ");
+  if (scheme !== "Bearer" || !token) throw new HttpError(401, "Authentication required");
 
+  let payload;
   try {
-    const verified = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = verified;
-    next();
-  } catch (err) {
-    res.status(400).send("Invalid Token");
+    payload = jwt.verify(token, jwtSecret);
+  } catch {
+    throw new HttpError(401, "Invalid or expired token");
   }
-};
+
+  const user = await User.findById(payload.id);
+  if (!user) throw new HttpError(401, "User no longer exists");
+
+  req.user = user;
+  next();
+});

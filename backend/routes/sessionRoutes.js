@@ -1,9 +1,17 @@
 const express = require("express");
-const router = express.Router();
-const { getAllSessions, createSession } = require("../controllers/sessionController");
 const auth = require("../middleware/auth");
+const asyncHandler = require("../utils/asyncHandler");
+const ctrl = require("../controllers/sessionController");
 
-router.get("/", getAllSessions);
-router.post("/", auth, createSession);
+const router = express.Router();
+
+router.get("/meta", ctrl.getMeta);
+router.get("/", asyncHandler(ctrl.listSessions));
+router.get("/:id", asyncHandler(ctrl.getSession));
+router.post("/", auth, asyncHandler(ctrl.createSession));
+router.patch("/:id", auth, asyncHandler(ctrl.updateSession));
+router.delete("/:id", auth, asyncHandler(ctrl.deleteSession));
+router.post("/:id/join", auth, asyncHandler(ctrl.joinSession));
+router.post("/:id/leave", auth, asyncHandler(ctrl.leaveSession));
 
 module.exports = router;
