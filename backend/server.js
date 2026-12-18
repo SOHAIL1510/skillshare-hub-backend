@@ -1,32 +1,26 @@
-const express = require("express");
 const mongoose = require("mongoose");
-const cors = require("cors");
-require("dotenv").config();
+const { mongoUri, port } = require("./config/env");
+const app = require("./app");
 
-const sessionRoutes = require("./routes/sessionRoutes");
-const authRoutes = require("./routes/authRoutes");
-
-const app = express();
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-
-// API Routes
-app.use("/api/sessions", sessionRoutes);
-app.use("/api/auth", authRoutes);
-
-// MongoDB connection
-mongoose
-  .connect(process.env.MONGO_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  })
-  .then(() => {
+async function start() {
+  try {
+    await mongoose.connect(mongoUri);
     console.log("MongoDB connected");
+  } catch (err) {
+    console.error("MongoDB connection error:", err.message);
+    process.exit(1);
+  }
 
-    // Start server AFTER DB connection
-    const PORT = process.env.PORT || 5000;
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-  })
-  .catch((err) => console.error("MongoDB connection error:", err));
+  const server = app.listen(port, () => console.log(`Server running on port ${port}`));
+
+  const shutdown = async (signal) => {
+    console.log(`${signal} received, shutting down`);
+    server.close();
+    await mongoose.connection.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+start();
