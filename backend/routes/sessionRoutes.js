@@ -6,8 +6,8 @@ const ctrl = require("../controllers/sessionController");
 const router = express.Router();
 
 router.get("/meta", ctrl.getMeta);
-router.get("/", asyncHandler(ctrl.listSessions));
-router.get("/:id", asyncHandler(ctrl.getSession));
+router.get("/", auth.optional, asyncHandler(ctrl.listSessions));
+router.get("/:id", auth.optional, asyncHandler(ctrl.getSession));
 router.post("/", auth, asyncHandler(ctrl.createSession));
 router.patch("/:id", auth, asyncHandler(ctrl.updateSession));
 router.delete("/:id", auth, asyncHandler(ctrl.deleteSession));

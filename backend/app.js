@@ -3,7 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const mongoose = require("mongoose");
-const { clientOrigins } = require("./config/env");
+const { clientOrigins, trustProxy } = require("./config/env");
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const errorHandler = require("./middleware/errorHandler");
@@ -11,6 +11,7 @@ const errorHandler = require("./middleware/errorHandler");
 const app = express();
 
 app.disable("x-powered-by");
+if (trustProxy) app.set("trust proxy", trustProxy);
 app.use(helmet());
 app.use(
   cors({
@@ -32,6 +33,16 @@ const authLimiter = rateLimit({
   skip: () => process.env.NODE_ENV === "test",
 });
 
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many requests, please slow down" },
+  skip: () => process.env.NODE_ENV === "test",
+});
+
+app.use("/api", apiLimiter);
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", db: mongoose.connection.readyState === 1 ? "up" : "down" });
 });

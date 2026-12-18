@@ -21,6 +21,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, "Password is required"],
       minlength: [8, "Password must be at least 8 characters"],
+      // bcrypt only uses the first 72 bytes, so longer passwords would be silently truncated
+      validate: {
+        validator: (v) => Buffer.byteLength(v, "utf8") <= 72,
+        message: "Password must be at most 72 bytes",
+      },
       select: false,
     },
     bio: { type: String, trim: true, maxlength: 280, default: "" },
@@ -29,10 +34,9 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-userSchema.pre("save", async function hashPassword(next) {
-  if (!this.isModified("password")) return next();
+userSchema.pre("save", async function hashPassword() {
+  if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 12);
-  next();
 });
 
 userSchema.methods.comparePassword = function comparePassword(candidate) {

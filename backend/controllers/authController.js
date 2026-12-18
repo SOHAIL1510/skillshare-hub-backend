@@ -3,13 +3,14 @@ const User = require("../models/User");
 const HttpError = require("../utils/HttpError");
 const { jwtSecret, jwtExpiresIn } = require("../config/env");
 
-const signToken = (user) => jwt.sign({ id: user._id.toString() }, jwtSecret, { expiresIn: jwtExpiresIn });
+const signToken = (user) =>
+  jwt.sign({ id: user._id.toString() }, jwtSecret, { expiresIn: jwtExpiresIn, algorithm: "HS256" });
 
 exports.register = async (req, res) => {
   const { name, email, password } = req.body || {};
   if (!name || !email || !password) throw new HttpError(400, "Name, email and password are required");
 
-  const user = await User.create({ name, email, password });
+  const user = await User.create({ name: String(name), email: String(email), password: String(password) });
   res.status(201).json({ token: signToken(user), user });
 };
 
@@ -30,11 +31,11 @@ exports.me = async (req, res) => {
 
 exports.updateMe = async (req, res) => {
   const { name, bio, skills } = req.body || {};
-  if (name !== undefined) req.user.name = name;
-  if (bio !== undefined) req.user.bio = bio;
+  if (name !== undefined) req.user.name = String(name);
+  if (bio !== undefined) req.user.bio = String(bio);
   if (skills !== undefined) {
     if (!Array.isArray(skills)) throw new HttpError(400, "Skills must be an array");
-    req.user.skills = skills.slice(0, 20);
+    req.user.skills = skills.slice(0, 20).map(String);
   }
   await req.user.save();
   res.json({ user: req.user });

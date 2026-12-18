@@ -18,6 +18,22 @@ async function findSessionOr404(id) {
   return session;
 }
 
+// Only the host and attendees may see where a session happens (meeting links, addresses).
+function toPublic(session, user) {
+  const json = session.toJSON();
+  const uid = user?._id?.toString();
+  // Works whether host/attendees are populated documents or raw ObjectIds (both expose _id).
+  const idOf = (x) => (x?._id ?? x)?.toString();
+  const isHost = uid && idOf(session.host) === uid;
+  const attending = uid && session.attendees.some((a) => idOf(a) === uid);
+  const canSeeLocation = isHost || attending;
+  if (!canSeeLocation) {
+    json.hasLocation = Boolean(json.location);
+    delete json.location;
+  }
+  return json;
+}
+
 const populate = (doc) =>
   doc.populate([
     { path: "host", select: HOST_FIELDS },
@@ -60,13 +76,18 @@ exports.listSessions = async (req, res) => {
     Session.countDocuments(filter),
   ]);
 
-  res.json({ items, total, page: pageNum, pages: Math.ceil(total / limitNum) || 1 });
+  res.json({
+    items: items.map((s) => toPublic(s, req.user)),
+    total,
+    page: pageNum,
+    pages: Math.ceil(total / limitNum) || 1,
+  });
 };
 
 exports.getSession = async (req, res) => {
   const session = await findSessionOr404(req.params.id);
   await populate(session);
-  res.json(session);
+  res.json(toPublic(session, req.user));
 };
 
 exports.createSession = async (req, res) => {
@@ -76,7 +97,7 @@ exports.createSession = async (req, res) => {
   }
   const session = await Session.create({ ...data, host: req.user._id });
   await populate(session);
-  res.status(201).json(session);
+  res.status(201).json(toPublic(session, req.user));
 };
 
 exports.updateSession = async (req, res) => {
@@ -90,7 +111,7 @@ exports.updateSession = async (req, res) => {
   session.set(updates);
   await session.save();
   await populate(session);
-  res.json(session);
+  res.json(toPublic(session, req.user));
 };
 
 exports.deleteSession = async (req, res) => {
@@ -120,7 +141,7 @@ exports.joinSession = async (req, res) => {
   );
   if (!session) throw new HttpError(409, "This session is full");
   await populate(session);
-  res.json(session);
+  res.json(toPublic(session, req.user));
 };
 
 exports.leaveSession = async (req, res) => {
@@ -131,5 +152,5 @@ exports.leaveSession = async (req, res) => {
     { new: true }
   );
   await populate(session);
-  res.json(session);
+  res.json(toPublic(session, req.user));
 };

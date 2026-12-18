@@ -80,9 +80,11 @@ export default function SessionDetail() {
           <div><span className="muted small">When</span><strong>{formatDate(session.datetime)}</strong><span className="muted small">{relativeTime(session.datetime)}</span></div>
           <div><span className="muted small">Duration</span><strong>{session.durationMinutes} min</strong></div>
           <div><span className="muted small">Spots</span><strong>{session.spotsLeft} / {session.capacity} left</strong></div>
-          {session.location && (
+          {session.location ? (
             <div><span className="muted small">{session.mode === "online" ? "Link" : "Where"}</span><strong className="break">{session.location}</strong></div>
-          )}
+          ) : session.hasLocation ? (
+            <div><span className="muted small">{session.mode === "online" ? "Link" : "Where"}</span><strong>🔒 Shared after you join</strong></div>
+          ) : null}
         </div>
 
         <p className="detail-desc">{session.description}</p>

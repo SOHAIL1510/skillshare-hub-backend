@@ -76,13 +76,14 @@ test("me requires a valid token", async () => {
 });
 
 test("creating a session requires auth and valid data", async () => {
-  const body = { title: "Intro to Rust", category: "Programming", description: "Ownership basics", datetime: future(), mode: "online", capacity: 1 };
+  const body = { title: "Intro to Rust", category: "Programming", description: "Ownership basics", datetime: future(), mode: "online", capacity: 1, location: "https://meet.example.com/secret" };
   await request(app).post("/api/sessions").send(body).expect(401);
   await request(app).post("/api/sessions").set("Authorization", `Bearer ${hostToken}`).send({ ...body, mode: "telepathy" }).expect(400);
 
   const res = await request(app).post("/api/sessions").set("Authorization", `Bearer ${hostToken}`).send(body).expect(201);
   assert.equal(res.body.host.name, "Host");
   assert.equal(res.body.spotsLeft, 1);
+  assert.equal(res.body.location, "https://meet.example.com/secret", "host sees the link");
   sessionId = res.body.id;
 });
 
@@ -92,12 +93,17 @@ test("list supports search and filters", async () => {
   const none = await request(app).get("/api/sessions?category=Music").expect(200);
   assert.equal(none.body.total, 0);
   await request(app).get("/api/sessions/not-an-id").expect(404);
+  assert.equal(res.body.items[0].location, undefined, "anonymous users must not see the link");
+  assert.equal(res.body.items[0].hasLocation, true);
+  const asGuest = await request(app).get(`/api/sessions/${sessionId}`).set("Authorization", `Bearer ${guestToken}`).expect(200);
+  assert.equal(asGuest.body.location, undefined, "non-attendees must not see the link");
 });
 
 test("join, capacity and leave", async () => {
   await request(app).post(`/api/sessions/${sessionId}/join`).set("Authorization", `Bearer ${hostToken}`).expect(400);
   const joined = await request(app).post(`/api/sessions/${sessionId}/join`).set("Authorization", `Bearer ${guestToken}`).expect(200);
   assert.equal(joined.body.spotsLeft, 0);
+  assert.equal(joined.body.location, "https://meet.example.com/secret", "attendees see the link");
   const guestId = joined.body.attendees[0].id;
   const attending = await request(app).get(`/api/sessions?attendee=${guestId}`).expect(200);
   assert.equal(attending.body.total, 1);
@@ -113,6 +119,27 @@ test("only the host can edit or delete", async () => {
   assert.equal(res.body.title, "Rust 101");
   await request(app).delete(`/api/sessions/${sessionId}`).set("Authorization", `Bearer ${guestToken}`).expect(403);
   await request(app).delete(`/api/sessions/${sessionId}`).set("Authorization", `Bearer ${hostToken}`).expect(204);
+});
+
+test("tokens signed with another algorithm or secret are rejected", async () => {
+  const jwt = require("jsonwebtoken");
+  const forged = jwt.sign({ id: "000000000000000000000000" }, "wrong-secret");
+  await request(app).get("/api/auth/me").set("Authorization", `Bearer ${forged}`).expect(401);
+  const none = jwt.sign({ id: "000000000000000000000000" }, null, { algorithm: "none" });
+  await request(app).get("/api/auth/me").set("Authorization", `Bearer ${none}`).expect(401);
+});
+
+test("query operator injection is neutralised", async () => {
+  const res = await request(app).get("/api/sessions?category[$ne]=x").expect(200);
+  assert.equal(res.body.total, 0);
+  await request(app).post("/api/auth/login").send({ email: { $ne: null }, password: { $ne: null } }).expect(401);
+});
+
+test("passwords over 72 bytes are rejected", async () => {
+  await request(app)
+    .post("/api/auth/register")
+    .send({ name: "Long", email: "long@example.com", password: "x".repeat(73) })
+    .expect(400);
 });
 
 test("unknown api route is a JSON 404", async () => {
