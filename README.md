@@ -26,6 +26,20 @@ npm run dev            # http://localhost:5173 (proxies /api to :5000)
 
 For a production build that talks to a backend on another origin, set `VITE_API_URL` (see `frontend/.env.example`) and add the frontend's origin to the backend's `CLIENT_ORIGIN`.
 
+## Deploy to Vercel
+
+The repo is set up to deploy the frontend and the API together as one Vercel project (`vercel.json` + `api/index.js`).
+
+1. Import the repository at https://vercel.com/new. Leave the root directory as the repo root and the framework preset as **Other**; the build settings come from `vercel.json`.
+2. Under **Environment Variables**, add:
+   - `MONGO_URI`: your MongoDB Atlas connection string
+   - `JWT_SECRET`: at least 32 random characters
+   - `NODE_ENV`: `production`
+3. In MongoDB Atlas, go to **Security → Network Access** and allow `0.0.0.0/0`. Vercel functions don't have fixed IP addresses, so rely on a strong database password.
+4. Deploy. The site and API share one domain, so no CORS or `VITE_API_URL` setup is needed.
+
+If the variables are missing, the API answers `503` with a message saying which are missing.
+
 ### Tests
 
 The backend integration tests need a running MongoDB (they use and then drop a throwaway `skillshare-hub-test` database):

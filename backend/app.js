@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const mongoose = require("mongoose");
 const { clientOrigins, trustProxy } = require("./config/env");
 const authRoutes = require("./routes/authRoutes");

@@ -1,10 +1,10 @@
-const mongoose = require("mongoose");
-const { mongoUri, port } = require("./config/env");
+const { port } = require("./config/env");
+const { connect, mongoose } = require("./db");
 const app = require("./app");
 
 async function start() {
   try {
-    await mongoose.connect(mongoUri);
+    await connect();
     console.log("MongoDB connected");
   } catch (err) {
     console.error("MongoDB connection error:", err.message);
